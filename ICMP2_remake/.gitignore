@@ -1,0 +1,28 @@
+__pycache__/
+*.pyc
+*.pyo
+.env
+db.sqlite3
+*.log
+.DS_Store
+.venv/
+venv/
+# # 모든 마이그레이션 파일을 무시하되
+# **/migrations/*.py
+
+# # __init__.py 파일은 제외하지 않음 (추적 유지)
+# !**/migrations/__init__.py
+
+.claude/
+media/
+db.sqlite3.backup_*
+*.backup_*
+db.sqlite3-journal
+*.bak
+
+dump.rdb
+dump.json
+staticfiles/
+celerybeat-schedule
+.pytest_cache/
+.mypy_cache/

@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+
+{% block title %}공지사항{% endblock %}
+
+{% block page_content %}
+<main class="middle">
+  <section class="dashboard">
+    {% include "components/dashboard_shell_panel.html" with title="공지사항" body="공지사항 도메인은 초기화되었습니다. 새 모델 설계 후 목록을 연결합니다." %}
+  </section>
+</main>
+{% endblock %}
