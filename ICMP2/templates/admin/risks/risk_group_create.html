@@ -1,0 +1,140 @@
+{% extends 'admin/base_manage.html' %}
+
+{% block title %}위험 분류 그룹 등록 | 산재 예방 통합 관제 시스템{% endblock %}
+
+{% block breadcrumb %}
+<div class="text-xs text-slate-500 mb-3">
+  기준정보 관리 / <a href="{% url 'risk_list' %}" class="hover:underline">위험 유형 관리</a> / <span class="text-slate-700">분류 그룹 등록</span>
+</div>
+{% endblock %}
+
+{% block page_header %}
+<div class="mb-6">
+  <h2 class="text-2xl font-bold text-slate-900 mb-1">위험 유형 관리</h2>
+  <p class="text-sm text-slate-500">시스템 내 위험 유형을 분류별로 관리합니다.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="fixed inset-0 bg-slate-900/40 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl">
+
+    <div class="px-8 pt-7 pb-4 border-b border-slate-100">
+      <h3 class="text-xl font-bold text-slate-900 mb-1">분류 그룹 등록</h3>
+      <p class="text-sm text-slate-500">위험 분류 그룹 정보를 등록합니다.</p>
+    </div>
+
+    <form method="post" action="{% url 'risk_group_create' %}">
+      {% csrf_token %}
+      <div class="px-8 py-6">
+        <div class="grid grid-cols-2 gap-x-5 gap-y-5">
+
+          <!-- Row 1: 분류 코드 | 분류명 -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">분류 코드 <span class="text-rose-500">*</span></label>
+            <input type="text" name="group_code" placeholder="RISK_GAS" required
+                   class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-md focus:outline-none focus:border-blue-400 font-mono" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">분류명 <span class="text-rose-500">*</span></label>
+            <input type="text" name="group_name" placeholder="유해가스" required
+                   class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-md focus:outline-none focus:border-blue-400" />
+          </div>
+
+          <!-- Row 2: 연관 범주 선택 (full width) -->
+          <div class="col-span-2">
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">연관 범주 선택 <span class="text-xs text-slate-400 font-normal">(그룹 선택 기능)</span></label>
+            <div class="flex gap-2" id="scope_buttons">
+              {% for label in "위험구역,이벤트,알림"|split:"," %}{% endfor %}
+              <button type="button" onclick="toggleScope(this, '위험구역')"
+                      class="scope-btn px-4 py-2 text-sm border border-slate-200 rounded-md text-slate-600 hover:bg-slate-50">위험구역</button>
+              <button type="button" onclick="toggleScope(this, '이벤트')"
+                      class="scope-btn px-4 py-2 text-sm border border-slate-200 rounded-md text-slate-600 hover:bg-slate-50">이벤트</button>
+              <button type="button" onclick="toggleScope(this, '알림')"
+                      class="scope-btn px-4 py-2 text-sm border border-slate-200 rounded-md text-slate-600 hover:bg-slate-50">알림</button>
+            </div>
+            <input type="hidden" name="scope" id="scope_hidden" value="">
+          </div>
+
+          <!-- Row 3: 사용 여부 | 최근 수정일 -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">사용 여부 <span class="text-rose-500">*</span></label>
+            <input type="hidden" name="is_active" id="is_active_val" value="true">
+            <div class="inline-flex bg-slate-50 border border-slate-200 rounded-md p-1">
+              <button type="button" id="btn_active" onclick="setActive(true)"
+                      class="px-6 py-1.5 text-sm font-medium bg-blue-600 text-white rounded">사용</button>
+              <button type="button" id="btn_inactive" onclick="setActive(false)"
+                      class="px-6 py-1.5 text-sm text-slate-600 rounded hover:bg-white">미사용</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">최근 수정일</label>
+            <input type="text" id="now_datetime" disabled
+                   class="w-full px-3.5 py-2.5 text-sm bg-slate-100 border border-slate-200 rounded-md text-slate-500 cursor-not-allowed" />
+          </div>
+
+          <!-- Row 4: 수정자 | 사용 유형 수 -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">수정자</label>
+            <input type="text" value="{{ current_user_name }}" disabled
+                   class="w-full px-3.5 py-2.5 text-sm bg-slate-100 border border-slate-200 rounded-md text-slate-500 cursor-not-allowed" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">사용 유형 수</label>
+            <input type="text" value="-건" disabled
+                   class="w-full px-3.5 py-2.5 text-sm bg-slate-100 border border-slate-200 rounded-md text-slate-500 cursor-not-allowed" />
+          </div>
+
+          <!-- Row 5: 설명 (full width) -->
+          <div class="col-span-2">
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">설명</label>
+            <textarea name="description" rows="3" maxlength="100" placeholder="이 위험 분류 그룹의 용도를 입력하세요."
+                      class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-md focus:outline-none focus:border-blue-400 resize-none"
+                      oninput="document.getElementById('desc_count').textContent=this.value.length"></textarea>
+            <p class="text-right text-xs text-slate-400 mt-1"><span id="desc_count">0</span>/100자</p>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="flex items-center justify-center gap-2 px-8 py-5 border-t border-slate-100">
+        <a href="{% url 'risk_list' %}" class="px-7 py-2.5 border border-slate-200 rounded-md text-sm text-slate-700 hover:bg-slate-50">취소</a>
+        <button type="submit" class="px-7 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700">등록</button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_script %}
+{{ block.super }}
+<script>
+  const el = document.getElementById('now_datetime');
+  if (el) {
+    const now = new Date();
+    const pad = n => String(n).padStart(2, '0');
+    el.value = `${now.getFullYear()}-${pad(now.getMonth()+1)}-${pad(now.getDate())} ${pad(now.getHours())}:${pad(now.getMinutes())}`;
+  }
+
+  function setActive(isActive) {
+    document.getElementById('is_active_val').value = isActive ? 'true' : 'false';
+    document.getElementById('btn_active').className   = 'px-6 py-1.5 text-sm rounded ' + (isActive ? 'font-medium bg-blue-600 text-white' : 'text-slate-600 hover:bg-white');
+    document.getElementById('btn_inactive').className = 'px-6 py-1.5 text-sm rounded ' + (isActive ? 'text-slate-600 hover:bg-white' : 'font-medium bg-blue-600 text-white');
+  }
+
+  const selectedScopes = new Set();
+  function toggleScope(btn, val) {
+    if (selectedScopes.has(val)) {
+      selectedScopes.delete(val);
+      btn.className = 'scope-btn px-4 py-2 text-sm border border-slate-200 rounded-md text-slate-600 hover:bg-slate-50';
+    } else {
+      selectedScopes.add(val);
+      btn.className = 'scope-btn px-4 py-2 text-sm border border-blue-400 rounded-md bg-blue-50 text-blue-700 font-medium';
+    }
+    document.getElementById('scope_hidden').value = Array.from(selectedScopes).join(',');
+  }
+</script>
+{% endblock %}

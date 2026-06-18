@@ -1,0 +1,111 @@
+{% extends 'admin/base_manage.html' %}
+
+{% block title %}위험 유형 등록 | 산재 예방 통합 관제 시스템{% endblock %}
+
+{% block breadcrumb %}
+<div class="text-xs text-slate-500 mb-3">
+  기준정보 관리 / <a href="{% url 'risk_list' %}" class="hover:underline">위험 유형 관리</a> / <span class="text-slate-700">유형 등록</span>
+</div>
+{% endblock %}
+
+{% block page_header %}
+<div class="mb-6">
+  <h2 class="text-2xl font-bold text-slate-900 mb-1">위험 유형 관리</h2>
+  <p class="text-sm text-slate-500">시스템 내 위험 유형을 분류별로 관리합니다.</p>
+</div>
+{% endblock %}
+
+{% block content %}
+<div class="fixed inset-0 bg-slate-900/40 z-50 flex items-center justify-center p-4">
+  <div class="bg-white rounded-2xl shadow-xl w-full max-w-2xl">
+
+    <div class="px-8 pt-7 pb-4 border-b border-slate-100">
+      <h3 class="text-xl font-bold text-slate-900 mb-1">위험 유형 코드 등록</h3>
+      <p class="text-sm text-slate-500">해당 분류 그룹에 위험 유형을 등록합니다.</p>
+    </div>
+
+    <form method="post" action="{% url 'risk_create' %}?group={{ group_code }}">
+      {% csrf_token %}
+      <input type="hidden" name="group_code" value="{{ group_code }}">
+      <div class="px-8 py-6">
+        <div class="grid grid-cols-2 gap-x-5 gap-y-5">
+
+          <!-- Row 1: 분류 (read-only) -->
+          <div class="col-span-2">
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">분류</label>
+            <input type="text" value="{{ selected_group.code_name|default:group_code }}" disabled
+                   class="w-full px-3.5 py-2.5 text-sm bg-slate-100 border border-slate-200 rounded-md text-slate-500 cursor-not-allowed" />
+          </div>
+
+          <!-- Row 2: 유형 코드 | 유형명 -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">유형 코드 <span class="text-rose-500">*</span></label>
+            <input type="text" name="code" placeholder="GAS_LEAK" required
+                   class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-md focus:outline-none focus:border-blue-400 font-mono" />
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">유형명 <span class="text-rose-500">*</span></label>
+            <input type="text" name="code_name" placeholder="가스 누출 위험" required
+                   class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-md focus:outline-none focus:border-blue-400" />
+          </div>
+
+          <!-- Row 3: 설명 (full width) -->
+          <div class="col-span-2">
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">설명</label>
+            <textarea name="description" rows="3" maxlength="100" placeholder="기능 및 유형 설명을 최대 100자 이내로 작성해 주세요."
+                      class="w-full px-3.5 py-2.5 text-sm bg-white border border-slate-200 rounded-md focus:outline-none focus:border-blue-400 resize-none"
+                      oninput="document.getElementById('desc_count').textContent=this.value.length"></textarea>
+            <p class="text-right text-xs text-slate-400 mt-1"><span id="desc_count">0</span>/100자</p>
+          </div>
+
+          <!-- Row 4: 지도 반영 여부 | 사용 여부 -->
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">지도 반영 여부 <span class="text-rose-500">*</span></label>
+            <input type="hidden" name="map_reflect" id="map_reflect_val" value="false">
+            <div class="inline-flex bg-slate-50 border border-slate-200 rounded-md p-1">
+              <button type="button" id="btn_reflect" onclick="setReflect(true)"
+                      class="px-6 py-1.5 text-sm text-slate-600 rounded hover:bg-white">반영</button>
+              <button type="button" id="btn_no_reflect" onclick="setReflect(false)"
+                      class="px-6 py-1.5 text-sm font-medium bg-blue-600 text-white rounded">미반영</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-sm font-medium text-slate-700 mb-1.5">사용 여부 <span class="text-rose-500">*</span></label>
+            <input type="hidden" name="is_active" id="is_active_val" value="true">
+            <div class="inline-flex bg-slate-50 border border-slate-200 rounded-md p-1">
+              <button type="button" id="btn_active" onclick="setActive(true)"
+                      class="px-6 py-1.5 text-sm font-medium bg-blue-600 text-white rounded">사용</button>
+              <button type="button" id="btn_inactive" onclick="setActive(false)"
+                      class="px-6 py-1.5 text-sm text-slate-600 rounded hover:bg-white">미사용</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div class="flex items-center justify-center gap-2 px-8 py-5 border-t border-slate-100">
+        <a href="{% url 'risk_list' %}?group={{ group_code }}" class="px-7 py-2.5 border border-slate-200 rounded-md text-sm text-slate-700 hover:bg-slate-50">취소</a>
+        <button type="submit" class="px-7 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700">등록</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+{% block extra_script %}
+{{ block.super }}
+<script>
+  function setActive(isActive) {
+    document.getElementById('is_active_val').value = isActive ? 'true' : 'false';
+    document.getElementById('btn_active').className   = 'px-6 py-1.5 text-sm rounded ' + (isActive ? 'font-medium bg-blue-600 text-white' : 'text-slate-600 hover:bg-white');
+    document.getElementById('btn_inactive').className = 'px-6 py-1.5 text-sm rounded ' + (isActive ? 'text-slate-600 hover:bg-white' : 'font-medium bg-blue-600 text-white');
+  }
+  function setReflect(isReflect) {
+    document.getElementById('map_reflect_val').value = isReflect ? 'true' : 'false';
+    document.getElementById('btn_reflect').className    = 'px-6 py-1.5 text-sm rounded ' + (isReflect ? 'font-medium bg-blue-600 text-white' : 'text-slate-600 hover:bg-white');
+    document.getElementById('btn_no_reflect').className = 'px-6 py-1.5 text-sm rounded ' + (isReflect ? 'text-slate-600 hover:bg-white' : 'font-medium bg-blue-600 text-white');
+  }
+</script>
+{% endblock %}
+{% endblock %}

@@ -1,0 +1,207 @@
+/* ═══════════════════════════════════════════════════════════════
+   R&D 시나리오 오버레이 (Phase D 시연용)
+   대시보드 평면도 위에 떠 있는 패널. 백엔드 zone_lifecycle 트리거.
+   ═══════════════════════════════════════════════════════════════ */
+
+#rd-scenario-overlay {
+    position: absolute;
+    top: 48px;
+    left: 12px;
+    z-index: 1000;
+    background: rgba(20, 23, 32, 0.95);
+    border: 1px solid #2a2d3a;
+    border-radius: 8px;
+    padding: 10px 12px;
+    width: 200px;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    font-family: 'Segoe UI', sans-serif;
+}
+
+#rd-scenario-overlay .rd-header {
+    font-size: 11px;
+    font-weight: 700;
+    color: #a0a8c0;
+    letter-spacing: 0.5px;
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid #2a2d3a;
+}
+
+.rd-scenario-btn {
+    display: block;
+    width: 100%;
+    padding: 7px 10px;
+    margin-bottom: 4px;
+    font-size: 11px;
+    font-weight: 600;
+    text-align: left;
+    border-radius: 5px;
+    border: 1px solid;
+    cursor: pointer;
+    transition: all 0.18s;
+    background: transparent;
+}
+
+.rd-scenario-btn small {
+    font-size: 9px;
+    opacity: 0.7;
+    margin-left: 4px;
+    font-weight: 400;
+}
+
+.rd-scenario-btn.confirmed {
+    color: #f1c40f;
+    border-color: #f1c40f;
+    background: rgba(241, 196, 15, 0.06);
+}
+.rd-scenario-btn.confirmed:hover {
+    background: rgba(241, 196, 15, 0.18);
+}
+
+.rd-scenario-btn.critical {
+    color: #e74c3c;
+    border-color: #e74c3c;
+    background: rgba(231, 76, 60, 0.06);
+}
+.rd-scenario-btn.critical:hover {
+    background: rgba(231, 76, 60, 0.18);
+}
+
+.rd-scenario-btn:disabled {
+    opacity: 0.5;
+    cursor: wait;
+}
+
+.rd-scenario-btn.running {
+    animation: rd-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes rd-pulse {
+    0%, 100% { opacity: 1; }
+    50%      { opacity: 0.55; }
+}
+
+.rd-cleanup-btn {
+    display: block;
+    width: 100%;
+    padding: 6px 10px;
+    margin-top: 6px;
+    font-size: 10px;
+    font-weight: 600;
+    text-align: center;
+    border-radius: 5px;
+    border: 1px solid #5a6080;
+    background: rgba(90, 96, 128, 0.1);
+    color: #a0a8c0;
+    cursor: pointer;
+    transition: all 0.18s;
+}
+.rd-cleanup-btn:hover {
+    background: rgba(90, 96, 128, 0.25);
+    color: #fff;
+}
+
+#rd-scenario-status {
+    margin-top: 8px;
+    padding: 5px 8px;
+    font-size: 10px;
+    line-height: 1.4;
+    color: #5a6080;
+    background: rgba(0, 0, 0, 0.3);
+    border-radius: 4px;
+    min-height: 16px;
+    font-family: 'Consolas', monospace;
+    word-break: break-all;
+}
+
+#rd-scenario-status.success {
+    color: #2ecc71;
+    border-left: 2px solid #2ecc71;
+}
+
+#rd-scenario-status.error {
+    color: #e74c3c;
+    border-left: 2px solid #e74c3c;
+}
+
+#rd-scenario-status.running {
+    color: #4a7fff;
+    border-left: 2px solid #4a7fff;
+}
+
+/* ⚙ 환경 설정 토글 버튼 — .rd-cleanup-btn 톤 재사용 + 캐럿 정렬 */
+.rd-env-toggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    text-align: left;
+}
+.rd-env-caret {
+    font-size: 9px;
+    color: inherit;
+    transition: transform 0.15s;
+}
+
+/* ═══════════════════════════════════════════════════════════════
+   control-overlay: 레이어+가스 탭 통합 컨트롤
+   → '환경 설정' 버튼으로 토글. 기본 접힘, 펼치면 패널 "오른쪽"으로 flyout
+     (아래로 안 밀려 화면 하단 잘림 방지. 길면 내부 스크롤.)
+   ═══════════════════════════════════════════════════════════════ */
+#control-overlay {
+    display: none;                 /* 기본 접힘 — 환경 설정 버튼으로 .open 토글 */
+}
+#control-overlay.open {
+    display: block;
+    position: absolute;            /* #rd-scenario-overlay(absolute) 기준 */
+    top: 0;
+    left: calc(100% + 8px);        /* 패널 오른쪽으로 8px 띄워 펼침 */
+    width: 196px;
+    z-index: 1100;
+    background: rgba(20, 23, 32, 0.97);
+    border: 1px solid #2a2d3a;
+    border-radius: 8px;
+    padding: 8px 10px;
+    backdrop-filter: blur(6px);
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+    max-height: calc(100vh - 140px);  /* 길면 잘리지 말고 */
+    overflow-y: auto;                  /* 내부 스크롤 */
+    font-family: 'Segoe UI', sans-serif;
+}
+#control-overlay .co-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; }
+#control-overlay .co-title { font-size: 11px; font-weight: 700; color: #a0a8c0; letter-spacing: 0.5px; }
+#control-overlay .co-collapse { background: none; border: none; color: #a0a8c0; font-size: 12px; cursor: pointer; padding: 0 2px; line-height: 1; }
+#control-overlay .co-tabs { display: flex; gap: 4px; margin-bottom: 8px; border-bottom: 1px solid #2a2d3a; padding-bottom: 6px; }
+#control-overlay .co-tab {
+    flex: 1; padding: 4px 6px; font-size: 10px; font-weight: 600; color: #5a6080;
+    background: transparent; border: 1px solid #2a2d3a; border-radius: 5px; cursor: pointer; transition: all 0.15s;
+}
+#control-overlay .co-tab:hover { color: #a0a8c0; }
+#control-overlay .co-tab.active { color: #fff; background: rgba(90,96,128,0.25); border-color: #5a6080; }
+#control-overlay .co-tab-badge { font-size: 9px; color: #2ecc71; }
+#control-overlay .co-pane { display: none; }
+#control-overlay .co-pane.active { display: block; }
+#control-overlay .gt-master {
+    display: flex; align-items: center; justify-content: space-between;
+    padding: 5px 8px; margin-bottom: 6px; border-radius: 5px;
+    background: rgba(90,96,128,0.1); border: 1px solid #2a2d3a;
+}
+#control-overlay .gt-master span { font-size: 10px; color: #a0a8c0; font-weight: 600; }
+#control-overlay .gt-row {
+    display: flex; align-items: center; gap: 8px; padding: 5px 8px; margin-bottom: 3px;
+    border-radius: 5px; background: transparent; border: 1px solid #2a2d3a; transition: all 0.15s;
+}
+#control-overlay .gt-dot { width: 7px; height: 7px; border-radius: 50%; flex: none; background: #5a6080; }
+#control-overlay .gt-row.on .gt-dot { background: #2ecc71; }
+#control-overlay .gt-name { flex: 1; font-size: 11px; font-weight: 600; color: #c9d1d9; }
+#control-overlay .gt-name small { font-size: 9px; font-weight: 400; color: #6e7681; margin-left: 4px; }
+#control-overlay .gt-row:not(.on) .gt-name { color: #5a6080; }
+#control-overlay .gt-tg {
+    flex: none; width: 32px; height: 18px; border-radius: 9px; border: none; padding: 0;
+    cursor: pointer; background: #3a3f50; position: relative; transition: background 0.15s;
+}
+#control-overlay .gt-tg.on { background: #2ecc71; }
+#control-overlay .gt-tg .gt-thumb { position: absolute; top: 2px; left: 2px; width: 14px; height: 14px; border-radius: 50%; background: #fff; transition: transform 0.15s; }
+#control-overlay .gt-tg.on .gt-thumb { transform: translateX(14px); }
+#control-overlay .layer-toggle { display: flex; align-items: center; justify-content: space-between; padding: 4px 2px; gap: 10px; }
+#control-overlay .layer-toggle label { font-size: 10px; color: #a0a8c0; white-space: nowrap; }

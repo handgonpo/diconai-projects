@@ -1,0 +1,477 @@
+{% extends 'admin/base_manage.html' %}
+{% block title %}작업 전 안전 점검 체크리스트 관리 | 산재 예방 통합 관제 시스템{% endblock %}
+
+{% block breadcrumb %}
+<div class="text-xs text-slate-500 mb-3">
+  안전 확인 관리 / <span class="text-slate-700">작업 전 안전 점검 체크리스트 관리</span>
+</div>
+{% endblock %}
+
+{% block page_header %}
+<div class="mb-6 flex items-start justify-between">
+  <div>
+    <h2 class="text-2xl font-bold text-slate-900 mb-1">작업 전 안전 점검 체크리스트 관리</h2>
+    <p class="text-sm text-slate-500">체크리스트 항목과 서약 문구를 수정합니다.</p>
+  </div>
+  <div class="flex gap-2">
+    <button onclick="openHistoryModal()"
+      class="px-5 py-2.5 bg-blue-600 text-white text-sm font-medium rounded-md hover:bg-blue-700 transition-colors">
+      반영 이력
+    </button>
+    <button onclick="confirmSave()"
+      class="px-5 py-2.5 border border-slate-200 bg-white text-sm font-medium text-slate-700 rounded-md hover:bg-slate-50 transition-colors">
+      반영 저장
+    </button>
+  </div>
+</div>
+{% endblock %}
+
+{% block content %}
+{% include 'admin/_safety_tabs.html' with active_tab='checklist' %}
+
+<!-- 최근 반영일 -->
+<section class="bg-white rounded-xl border border-slate-200 p-6 mb-4">
+  <label class="block text-xs font-medium text-slate-700 mb-1.5">최근 반영일</label>
+  <input type="text" id="latest-saved" value="{{ latest_saved }}" readonly
+    class="w-80 px-3 py-2.5 text-sm bg-slate-50 border border-slate-200 rounded-lg text-slate-700" />
+</section>
+
+<!-- 메인 2단 -->
+<div class="grid grid-cols-12 gap-4">
+
+  <!-- 좌측: 섹션 목록 -->
+  <section class="col-span-4 bg-white rounded-xl border border-slate-200 p-6 flex flex-col">
+    <div class="flex items-center justify-between mb-1">
+      <h3 class="text-base font-bold text-slate-900">체크리스트 섹션</h3>
+      <button onclick="addSection()"
+        class="px-3 py-1.5 text-xs bg-blue-50 text-blue-600 rounded-md hover:bg-blue-100 border border-blue-100 transition-colors">
+        추가
+      </button>
+    </div>
+    <p class="text-xs text-slate-500 mb-4">좌측에서 섹션을 선택해 편집 위치를 빠르게 이동합니다.</p>
+    <div class="text-xs text-slate-500 mb-3 px-3 py-1 bg-slate-50 rounded-full w-fit" id="section-count-badge">총 0개 섹션</div>
+    <div class="flex-1 space-y-2 overflow-y-auto pr-1" id="sectionList" style="max-height:480px;"></div>
+    <div class="mt-4 pt-4 border-t border-slate-100">
+      <div class="flex items-center justify-between px-4 py-3 bg-white border border-slate-200 rounded-lg">
+        <div>
+          <div class="text-xs text-slate-500 mb-0.5">메인 패널과 동기화된 섹션</div>
+          <div class="text-sm text-slate-900 font-medium" id="syncSectionName">—</div>
+        </div>
+        <span class="text-xs text-blue-600 px-2 py-0.5 bg-blue-50 rounded-full border border-blue-100">편집 중</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- 우측: 섹션 편집 -->
+  <section class="col-span-8 bg-white rounded-xl border border-slate-200 p-6">
+    <div class="flex items-center gap-2 mb-1">
+      <h3 class="text-base font-bold text-slate-900" id="rightSectionTitle">섹션을 선택하세요</h3>
+      <span class="text-xs text-blue-600 px-2 py-0.5 bg-blue-50 rounded-full border border-blue-100">선택 섹션</span>
+    </div>
+    <p class="text-xs text-slate-500 mb-4">질문, 답변 방식, 문항 순서와 서약 문구를 한 화면에서 수정합니다.</p>
+
+    <!-- 섹션 정보 -->
+    <div class="bg-white border border-slate-200 rounded-lg p-4 mb-6">
+      <div class="grid grid-cols-12 gap-4 items-end">
+        <div class="col-span-3">
+          <label class="block text-xs font-medium text-slate-700 mb-1.5">섹션명</label>
+          <input type="text" id="sectionNameInput" placeholder="섹션명"
+            oninput="onSectionNameChange(this.value)"
+            class="w-full px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div class="col-span-4">
+          <label class="block text-xs font-medium text-slate-700 mb-1.5">섹션 설명</label>
+          <input type="text" id="sectionDescInput" placeholder="섹션 설명"
+            oninput="onSectionDescChange(this.value)"
+            class="w-full px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" />
+        </div>
+        <div class="col-span-2">
+          <label class="block text-xs font-medium text-slate-700 mb-1.5">답변 방식</label>
+          <select id="answerTypeSelect" onchange="onAnswerTypeChange(this.value)"
+            class="w-full px-3 py-2.5 text-sm bg-white border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500">
+            <option value="체크 박스">체크 박스</option>
+            <option value="예/아니오">예/아니오</option>
+            <option value="주관식">주관식</option>
+          </select>
+        </div>
+        <div class="col-span-3 flex items-center justify-end gap-2 pb-2.5">
+          <span class="text-xs text-slate-500" id="sectionIndicator">0 / 0</span>
+          <span class="text-xs text-slate-600 px-2 py-0.5 bg-slate-100 rounded-full" id="questionCountBadge">문항 0개</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- 문항 목록 -->
+    <div>
+      <div class="flex items-center justify-between mb-1">
+        <h4 class="text-sm font-bold text-slate-900">문항 전체 수정</h4>
+        <button onclick="addQuestion()"
+          class="px-3 py-1.5 text-xs text-blue-600 border border-blue-200 rounded-md hover:bg-blue-50 transition-colors">
+          문항 추가
+        </button>
+      </div>
+      <p class="text-xs text-slate-500 mb-3">문항 내용을 직접 수정하고 삭제할 수 있습니다.</p>
+      <div class="space-y-2" id="questionList"></div>
+    </div>
+  </section>
+</div>
+
+{% endblock %}
+
+{% block modal %}
+{{ block.super }}
+
+<!-- 반영 이력 모달 -->
+<div id="historyModal" class="fixed inset-0 bg-black/40 z-50 hidden items-center justify-center">
+  <div class="bg-white rounded-xl w-full max-w-5xl mx-4 shadow-xl flex flex-col" style="max-height:90vh;">
+    <div class="px-8 pt-7 pb-4 flex items-start justify-between border-b border-slate-100">
+      <div>
+        <h3 class="text-xl font-bold text-slate-900 mb-1">반영 이력</h3>
+        <p class="text-xs text-slate-500">날짜를 선택하면 해당 시점의 체크리스트를 읽기 전용으로 확인할 수 있습니다.</p>
+      </div>
+      <button onclick="closeHistoryModal()"
+        class="px-4 py-2 border border-slate-200 rounded-md text-xs text-slate-700 hover:bg-slate-50">닫기</button>
+    </div>
+    <div class="flex flex-1 overflow-hidden">
+      <!-- 좌측: 날짜 목록 -->
+      <div class="w-72 border-r border-slate-100 p-6 overflow-y-auto flex flex-col">
+        <h4 class="text-sm font-bold text-slate-900 mb-1">기준 일시</h4>
+        <p class="text-xs text-slate-500 mb-4">확인할 반영 시점을 선택합니다.</p>
+        <div class="space-y-2 flex-1" id="snapshotList">
+          <p class="text-xs text-slate-400">반영 이력이 없습니다.</p>
+        </div>
+        <div class="mt-6 pt-4 border-t border-slate-100">
+          <h5 class="text-xs font-bold text-slate-700 mb-2">안내</h5>
+          <ul class="text-xs text-slate-500 space-y-1.5">
+            <li class="flex gap-1.5"><span class="text-slate-400">•</span><span>날짜를 선택하면 우측 체크리스트가 전환됩니다.</span></li>
+            <li class="flex gap-1.5"><span class="text-slate-400">•</span><span>모든 문항과 서약 문구는 읽기 전용입니다.</span></li>
+            <li class="flex gap-1.5"><span class="text-slate-400">•</span><span>스크롤 영역을 내려 전체 내용을 확인합니다.</span></li>
+          </ul>
+        </div>
+      </div>
+      <!-- 우측: 미리보기 -->
+      <div class="flex-1 p-6 overflow-y-auto" id="snapshotPreview">
+        <p class="text-sm text-slate-400">좌측에서 반영 일시를 선택하세요.</p>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 반영 저장 확인 팝업 -->
+<div id="confirmSaveModal" class="fixed inset-0 bg-black/50 z-[60] hidden items-center justify-center">
+  <div class="bg-white rounded-xl shadow-xl w-80 p-8 flex flex-col items-center">
+    <div class="w-14 h-14 rounded-full bg-blue-50 flex items-center justify-center mb-4">
+      <i data-lucide="save" class="w-7 h-7 text-blue-500"></i>
+    </div>
+    <p class="text-sm font-semibold text-slate-800 mb-1">반영 저장하시겠습니까?</p>
+    <p class="text-xs text-slate-500 text-center mb-6">변경 내용을 작업자 화면에 반영합니다.</p>
+    <div class="flex gap-2 w-full">
+      <button onclick="closeConfirmSave()"
+        class="flex-1 py-2.5 border border-slate-200 rounded-md text-sm text-slate-700 hover:bg-slate-50 transition-colors">취소</button>
+      <button onclick="completeSave()"
+        class="flex-1 py-2.5 bg-blue-600 hover:bg-blue-700 text-white text-sm font-medium rounded-md transition-colors">확인</button>
+    </div>
+  </div>
+</div>
+
+<!-- 반영 저장 완료 팝업 -->
+<div id="completeSaveModal" class="fixed inset-0 bg-black/50 z-[70] hidden items-center justify-center">
+  <div class="bg-white rounded-xl shadow-xl w-80 p-8 flex flex-col items-center">
+    <div class="w-14 h-14 rounded-full bg-emerald-50 flex items-center justify-center mb-4">
+      <i data-lucide="check-circle-2" class="w-8 h-8 text-emerald-500"></i>
+    </div>
+    <p class="text-xs text-slate-500 text-center mb-6">반영 저장되었습니다.</p>
+    <button onclick="closeCompleteSave()"
+      class="w-full py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-sm font-medium rounded-md transition-colors">확인</button>
+  </div>
+</div>
+
+{% endblock %}
+
+{% block extra_script %}
+{{ block.super }}
+{{ sections|json_script:"sections-data" }}
+{{ snapshots|json_script:"snapshots-data" }}
+<script>
+const SAVE_URL = '{% url "safety_checklist_save" %}';
+const CSRF     = '{{ csrf_token }}';
+
+/* ── 초기 데이터 ── */
+const SECTIONS  = JSON.parse(document.getElementById('sections-data').textContent);
+const SNAPSHOTS = JSON.parse(document.getElementById('snapshots-data').textContent);
+
+let currentIdx  = 0;
+
+/* ── 유틸 ── */
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+/* ── 좌측 섹션 리스트 ── */
+function renderSectionList() {
+  const container = document.getElementById('sectionList');
+  document.getElementById('section-count-badge').textContent = `총 ${SECTIONS.length}개 섹션`;
+
+  container.innerHTML = SECTIONS.length === 0
+    ? '<p class="text-xs text-slate-400 px-2">섹션이 없습니다.</p>'
+    : SECTIONS.map((s, i) => {
+        const active = i === currentIdx;
+        return `
+          <div onclick="selectSection(${i})" class="flex items-center justify-between px-4 py-3 rounded-lg cursor-pointer border transition-colors
+            ${active ? 'bg-blue-50 border-blue-300' : 'bg-white border-slate-200 hover:bg-slate-50'}">
+            <span class="text-sm ${active ? 'text-slate-900 font-medium' : 'text-slate-700'} truncate">${esc(s.name)}</span>
+            <span class="text-xs px-2 py-0.5 rounded-full flex-shrink-0 ml-2
+              ${active ? 'text-blue-600 bg-blue-100' : 'text-slate-500 bg-slate-100'}">${s.questions.length}개</span>
+          </div>`;
+      }).join('');
+}
+
+/* ── 드래그 앤 드롭 ── */
+let dragSrcIdx = null;
+
+function onDragStart(e, idx) {
+  dragSrcIdx = idx;
+  e.dataTransfer.effectAllowed = 'move';
+  e.currentTarget.classList.add('opacity-50');
+}
+function onDragEnd(e) {
+  e.currentTarget.classList.remove('opacity-50');
+}
+function onDragOver(e) {
+  e.preventDefault();
+  e.dataTransfer.dropEffect = 'move';
+  e.currentTarget.classList.add('border-blue-400', 'bg-blue-50');
+}
+function onDragLeave(e) {
+  e.currentTarget.classList.remove('border-blue-400', 'bg-blue-50');
+}
+function onDrop(e, idx) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('border-blue-400', 'bg-blue-50');
+  if (dragSrcIdx === null || dragSrcIdx === idx) { dragSrcIdx = null; return; }
+  const qs = SECTIONS[currentIdx].questions;
+  const [moved] = qs.splice(dragSrcIdx, 1);
+  qs.splice(idx, 0, moved);
+  dragSrcIdx = null;
+  renderRightPanel();
+  renderSectionList();
+}
+
+/* ── 우측 패널 ── */
+function renderRightPanel() {
+  if (SECTIONS.length === 0) {
+    document.getElementById('rightSectionTitle').textContent  = '섹션을 추가하세요';
+    document.getElementById('sectionNameInput').value         = '';
+    document.getElementById('sectionDescInput').value         = '';
+    document.getElementById('sectionIndicator').textContent   = '0 / 0';
+    document.getElementById('questionCountBadge').textContent = '문항 0개';
+    document.getElementById('syncSectionName').textContent    = '—';
+    document.getElementById('questionList').innerHTML         = '';
+    return;
+  }
+
+  const s = SECTIONS[currentIdx];
+  document.getElementById('rightSectionTitle').textContent   = s.name;
+  document.getElementById('sectionNameInput').value          = s.name;
+  document.getElementById('sectionDescInput').value          = s.desc || '';
+  document.getElementById('answerTypeSelect').value          = s.answer_type || '체크 박스';
+  document.getElementById('sectionIndicator').textContent    = `${currentIdx + 1} / ${SECTIONS.length}`;
+  document.getElementById('questionCountBadge').textContent  = `문항 ${s.questions.length}개`;
+  document.getElementById('syncSectionName').textContent     = s.name;
+
+  document.getElementById('questionList').innerHTML = s.questions.length === 0
+    ? '<p class="text-xs text-slate-400 px-2 py-3">문항이 없습니다. [문항 추가]를 눌러 추가하세요.</p>'
+    : s.questions.map((q, i) => `
+        <div draggable="true"
+          ondragstart="onDragStart(event,${i})" ondragend="onDragEnd(event)"
+          ondragover="onDragOver(event)"        ondragleave="onDragLeave(event)"
+          ondrop="onDrop(event,${i})"
+          class="flex items-center gap-3 px-3 py-2.5 border rounded-lg transition-colors
+                 ${i === 0 ? 'border-blue-200 bg-blue-50/30' : 'border-slate-200 bg-white hover:bg-slate-50/50'}">
+          <i data-lucide="grip-vertical" class="w-4 h-4 text-slate-400 cursor-move flex-shrink-0"></i>
+          <span class="text-xs font-${i===0?'bold text-blue-600 bg-blue-100':'medium text-slate-500 bg-slate-100'} px-2 py-0.5 rounded-full w-7 text-center flex-shrink-0">${i + 1}</span>
+          <input type="text" value="${esc(q.text)}"
+            oninput="SECTIONS[${currentIdx}].questions[${i}].text = this.value"
+            class="flex-1 text-sm text-slate-700 bg-transparent border-0 focus:outline-none focus:ring-1 focus:ring-blue-400 rounded px-1 py-0.5" />
+          <button onclick="duplicateQuestion(${currentIdx},${i})"
+            class="text-xs text-slate-500 hover:text-slate-700 px-2.5 py-1 border border-slate-200 rounded hover:bg-slate-100 flex-shrink-0 transition-colors">복제</button>
+          <button onclick="deleteQuestion(${currentIdx},${i})"
+            class="text-xs text-red-500 hover:text-red-700 px-2.5 py-1 border border-red-200 rounded hover:bg-red-50 flex-shrink-0 transition-colors">삭제</button>
+        </div>`).join('');
+
+  if (typeof lucide !== 'undefined') lucide.createIcons();
+}
+
+/* ── 섹션 선택 ── */
+function selectSection(idx) {
+  currentIdx = idx;
+  renderSectionList();
+  renderRightPanel();
+}
+
+/* ── 섹션 이름/설명/답변방식 변경 ── */
+function onSectionNameChange(val) {
+  if (!SECTIONS.length) return;
+  SECTIONS[currentIdx].name = val;
+  document.getElementById('rightSectionTitle').textContent = val || '(이름 없음)';
+  document.getElementById('syncSectionName').textContent   = val || '(이름 없음)';
+  renderSectionList();
+}
+function onSectionDescChange(val) {
+  if (!SECTIONS.length) return;
+  SECTIONS[currentIdx].desc = val;
+}
+function onAnswerTypeChange(val) {
+  if (!SECTIONS.length) return;
+  SECTIONS[currentIdx].answer_type = val;
+}
+
+/* ── 섹션 추가 ── */
+function addSection() {
+  SECTIONS.push({ name: '새 섹션', desc: '', answer_type: '체크 박스', order: SECTIONS.length + 1, questions: [] });
+  currentIdx = SECTIONS.length - 1;
+  renderSectionList();
+  renderRightPanel();
+  document.getElementById('sectionNameInput').focus();
+  document.getElementById('sectionNameInput').select();
+}
+
+/* ── 문항 추가 / 복제 / 삭제 ── */
+function addQuestion() {
+  if (!SECTIONS.length) return;
+  SECTIONS[currentIdx].questions.push({ id: null, text: '' });
+  renderRightPanel();
+  renderSectionList();
+  const inputs = document.querySelectorAll('#questionList input[type="text"]');
+  if (inputs.length) inputs[inputs.length - 1].focus();
+}
+function duplicateQuestion(sIdx, qIdx) {
+  const orig = SECTIONS[sIdx].questions[qIdx];
+  SECTIONS[sIdx].questions.splice(qIdx + 1, 0, { id: null, text: orig.text });
+  if (sIdx === currentIdx) { renderRightPanel(); renderSectionList(); }
+}
+function deleteQuestion(sIdx, qIdx) {
+  SECTIONS[sIdx].questions.splice(qIdx, 1);
+  if (sIdx === currentIdx) { renderRightPanel(); renderSectionList(); }
+}
+
+/* ── 반영 저장 ── */
+function confirmSave() {
+  document.getElementById('confirmSaveModal').classList.remove('hidden');
+  document.getElementById('confirmSaveModal').classList.add('flex');
+}
+function closeConfirmSave() {
+  document.getElementById('confirmSaveModal').classList.add('hidden');
+  document.getElementById('confirmSaveModal').classList.remove('flex');
+}
+function completeSave() {
+  closeConfirmSave();
+
+  const payload = SECTIONS.map((s, si) => ({
+    name:        s.name.trim(),
+    desc:        s.desc || '',
+    answer_type: s.answer_type || '체크 박스',
+    questions:   s.questions
+      .filter(q => q.text.trim())
+      .map((q, qi) => ({ id: q.id || null, text: q.text.trim(), order: qi + 1 })),
+  })).filter(s => s.name);
+
+  fetch(SAVE_URL, {
+    method:  'POST',
+    headers: { 'Content-Type': 'application/json', 'X-CSRFToken': CSRF },
+    body:    JSON.stringify({ sections: payload }),
+  })
+  .then(r => r.json())
+  .then(data => {
+    if (!data.success) { alert(data.message || '저장에 실패했습니다.'); return; }
+    document.getElementById('latest-saved').value = data.saved_date;
+    /* 새 스냅샷을 이력 목록 맨 앞에 추가 */
+    SNAPSHOTS.unshift({
+      id:       Date.now(),
+      saved_at: data.saved_at,
+      date:     data.saved_date,
+      time:     data.saved_at.slice(11),
+      saved_by: '{{ request.user.name|default:request.user.username }}',
+      data:     { sections: payload },
+    });
+    renderSnapshotList();
+    document.getElementById('completeSaveModal').classList.remove('hidden');
+    document.getElementById('completeSaveModal').classList.add('flex');
+  });
+}
+function closeCompleteSave() {
+  document.getElementById('completeSaveModal').classList.add('hidden');
+  document.getElementById('completeSaveModal').classList.remove('flex');
+}
+
+/* ── 반영 이력 ── */
+let selectedSnapshotIdx = null;
+
+function renderSnapshotList() {
+  const container = document.getElementById('snapshotList');
+  if (!SNAPSHOTS.length) {
+    container.innerHTML = '<p class="text-xs text-slate-400">반영 이력이 없습니다.</p>';
+    return;
+  }
+  container.innerHTML = SNAPSHOTS.map((s, i) => `
+    <div onclick="selectSnapshot(${i})"
+      class="px-4 py-3 border rounded-lg cursor-pointer transition-colors
+             ${selectedSnapshotIdx === i ? 'border-blue-300 bg-blue-50/50' : 'border-slate-200 bg-white hover:bg-slate-50'}">
+      <div class="text-sm ${selectedSnapshotIdx === i ? 'font-medium text-slate-900' : 'text-slate-700'}">${s.date}</div>
+      <div class="text-xs text-slate-500 mt-0.5">${s.time} · ${s.saved_by}</div>
+    </div>`).join('');
+}
+
+function selectSnapshot(idx) {
+  selectedSnapshotIdx = idx;
+  renderSnapshotList();
+  const snap = SNAPSHOTS[idx];
+  const sections = snap.data.sections || [];
+  const preview  = document.getElementById('snapshotPreview');
+
+  if (!sections.length) {
+    preview.innerHTML = '<p class="text-sm text-slate-400">섹션 데이터가 없습니다.</p>';
+    return;
+  }
+
+  preview.innerHTML = `
+    <h4 class="text-base font-bold text-slate-900 mb-1">${snap.saved_at} 기준 체크리스트</h4>
+    <p class="text-xs text-slate-500 mb-4">당시 반영된 전체 문항과 마지막 서약 문구를 보여줍니다.</p>
+    <div class="bg-slate-50 rounded-lg p-4 mb-6 grid grid-cols-2 gap-4">
+      <div><div class="text-xs text-slate-500 mb-1">기준 일시</div><div class="text-sm font-medium text-slate-900">${snap.saved_at}</div></div>
+      <div><div class="text-xs text-slate-500 mb-1">저장자</div><div class="text-sm font-medium text-slate-900">${snap.saved_by}</div></div>
+    </div>` +
+    sections.map((sec, si) => `
+      <h5 class="text-sm font-bold text-slate-900 mb-2 mt-4">섹션 ${si + 1}. ${esc(sec.name)}</h5>
+      <div class="space-y-2 mb-4">
+        ${(sec.questions || []).map((q, qi) => `
+          <div class="flex items-center gap-3 px-3 py-2.5 border border-slate-200 bg-white rounded-lg">
+            <span class="text-xs font-medium text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full w-7 text-center flex-shrink-0">${qi + 1}</span>
+            <span class="text-sm text-slate-700">${esc(q.text)}</span>
+          </div>`).join('')}
+      </div>`).join('');
+}
+
+function openHistoryModal() {
+  renderSnapshotList();
+  document.getElementById('historyModal').classList.remove('hidden');
+  document.getElementById('historyModal').classList.add('flex');
+}
+function closeHistoryModal() {
+  document.getElementById('historyModal').classList.add('hidden');
+  document.getElementById('historyModal').classList.remove('flex');
+}
+
+/* ── ESC ── */
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  closeHistoryModal();
+  closeConfirmSave();
+  closeCompleteSave();
+});
+
+/* ── 초기 렌더 ── */
+renderSectionList();
+renderRightPanel();
+</script>
+{% endblock %}

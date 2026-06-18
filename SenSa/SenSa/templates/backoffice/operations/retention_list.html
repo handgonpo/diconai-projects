@@ -1,0 +1,382 @@
+{% extends "backoffice/base.html" %}
+{% load static %}
+{% block title %}운영 데이터 관리 — 백오피스{% endblock %}
+
+{% block content %}
+<div class="bo-breadcrumb"><span>운영 데이터 관리</span></div>
+<div class="bo-flex-between" style="margin-bottom:8px;">
+    <div>
+        <h1 class="bo-page-title">운영 데이터 보관 정책</h1>
+        <p class="bo-page-desc">시스템 누적 데이터의 보관 기간을 관리합니다. 정책 변경은 다음 정리 작업 사이클부터 반영됩니다.</p>
+    </div>
+    <a href="{% url 'backoffice:backup-list' %}" class="bo-btn bo-btn-primary">📦 백업 파일 조회</a>
+</div>
+
+<div class="bo-card" style="background:#fffbeb;border-color:#fde68a;color:#92400e;font-size:13px;">
+    💡 보관 기간을 짧게 잡으면 디스크 사용량이 줄지만, 장기 분석/감사 추적에 영향이 있을 수 있습니다.
+    감사 로그는 법정 요구로 최소 2년 권장.
+</div>
+
+<div class="bo-card bo-mt-16">
+    <table class="bo-table" id="bo-retention-table">
+        <colgroup>
+            <col><col style="width:140px;"><col style="width:130px;"><col style="width:100px;"><col style="width:160px;"><col style="width:80px;">
+        </colgroup>
+        <thead>
+            <tr>
+                <th>대상 데이터</th>
+                <th>보관 기간 (일)</th>
+                <th>현재 누적</th>
+                <th>활성</th>
+                <th>최근 정리</th>
+                <th>관리</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for r in rows %}
+            <tr data-id="{{ r.id }}">
+                <td>
+                    <strong>{{ r.get_target_display }}</strong>
+                    {% if r.description %}
+                    <div style="font-size:11.5px;color:var(--bo-text-muted);margin-top:2px;">{{ r.description }}</div>
+                    {% endif %}
+                </td>
+                <td><strong>{{ r.retention_days }}</strong> 일</td>
+                <td style="font-variant-numeric:tabular-nums;">
+                    {% if r.target == 'sensor_data' %}{{ counts.sensor_data }}건
+                    {% elif r.target == 'worker_location' %}{{ counts.worker_location }}건
+                    {% elif r.target == 'alarms' %}{{ counts.alarms }}건
+                    {% elif r.target == 'notification_logs' %}{{ counts.notification_logs }}건
+                    {% else %}-
+                    {% endif %}
+                </td>
+                <td>
+                    {% if r.is_active %}
+                        <span class="bo-badge bo-badge-status-active">활성</span>
+                    {% else %}
+                        <span class="bo-badge bo-badge-status-disabled">비활성</span>
+                    {% endif %}
+                </td>
+                <td style="font-size:12px;color:var(--bo-text-muted);">
+                    {% if r.last_run_at %}
+                        {{ r.last_run_at|date:"Y-m-d H:i" }}<br>
+                        <span style="font-size:11px;">{{ r.last_run_deleted }}건 삭제</span>
+                    {% else %}
+                        <span class="bo-text-subtle">미실행</span>
+                    {% endif %}
+                </td>
+                <td style="white-space:nowrap;">
+                    <button type="button" class="bo-btn bo-btn-sm bo-btn-primary" data-edit="{{ r.id }}">수정</button>
+                    {% if r.is_active %}
+                    <button type="button" class="bo-btn bo-btn-sm bo-btn-warning" data-run="{{ r.id }}" data-target-name="{{ r.get_target_display }}">지금 실행</button>
+                    {% endif %}
+                    <button type="button" class="bo-btn bo-btn-sm" data-backup="{{ r.id }}" data-target-name="{{ r.get_target_display }}" style="background:#10b981;color:#fff;border-color:#10b981;">백업</button>
+                    <button type="button" class="bo-btn bo-btn-sm bo-btn-danger" data-init="{{ r.id }}" data-target-name="{{ r.get_target_display }}">초기화</button>
+                </td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</div>
+
+{# 수정 모달 #}
+<div class="bo-modal-backdrop" id="bo-retention-modal">
+    <div class="bo-modal">
+        <div class="bo-modal-header">
+            <h2 class="bo-modal-title">보관 정책 수정</h2>
+            <p class="bo-modal-desc" id="bo-retention-target">-</p>
+        </div>
+        <form id="bo-retention-form" novalidate>
+            <input type="hidden" name="id" value="">
+            <div class="bo-modal-body">
+                <div class="bo-field" data-field="retention_days">
+                    <label>보관 기간 (일) <span class="bo-required">*</span></label>
+                    <input type="number" name="retention_days" min="1" max="3650" placeholder="예: 90">
+                    <div class="bo-field-error"></div>
+                </div>
+                <div class="bo-field" data-field="is_active">
+                    <label style="display:flex;align-items:center;gap:8px;">
+                        <input type="checkbox" name="is_active" class="bo-checkbox">
+                        <span>정책 활성화</span>
+                    </label>
+                </div>
+                <div class="bo-field" data-field="description">
+                    <label>설명</label>
+                    <textarea name="description" maxlength="500"></textarea>
+                </div>
+            </div>
+            <div class="bo-modal-footer">
+                <button type="button" class="bo-btn" data-close-modal>취소</button>
+                <button type="submit" class="bo-btn bo-btn-primary">저장</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+{% endblock %}
+
+{% block extra_js %}
+{# ═══════════════════════════════════════════════════════════ #}
+{# 백업 확인 모달 #}
+{# ═══════════════════════════════════════════════════════════ #}
+<div class="bo-modal-backdrop" id="bo-backup-modal">
+    <div class="bo-modal">
+        <div class="bo-modal-header">
+            <h2 class="bo-modal-title">데이터 백업</h2>
+            <p class="bo-modal-desc" id="bo-backup-target">-</p>
+        </div>
+        <div class="bo-modal-body">
+            <p style="color:var(--bo-text-muted);font-size:13px;line-height:1.6;">
+                선택한 정책의 <strong>전체 데이터를 .json.gz 형식으로 압축</strong>하여 서버에 저장합니다.<br>
+                저장된 백업은 <strong>백업 파일 조회</strong> 페이지에서 확인하거나 다운로드할 수 있습니다.
+            </p>
+            <div style="background:#f3f4f6;padding:12px;border-radius:4px;margin-top:12px;font-size:12px;">
+                <div>📦 정책당 최근 <strong>10개</strong> 만 보관됩니다.</div>
+                <div>🗓️ 파일명 형식: <code>{target}_YYYYMMDD_HHMMSS.json.gz</code></div>
+            </div>
+            <div id="bo-backup-progress" style="display:none;margin-top:16px;color:#2563eb;">
+                ⏳ 백그라운드에서 백업을 시작합니다... 완료되면 '백업 파일 조회'에 나타납니다.
+            </div>
+        </div>
+        <div class="bo-modal-footer">
+            <button type="button" class="bo-btn" data-close-backup>취소</button>
+            <button type="button" class="bo-btn bo-btn-primary" id="bo-backup-confirm">백업 시작</button>
+        </div>
+    </div>
+</div>
+
+{# ═══════════════════════════════════════════════════════════ #}
+{# 초기화 (백업 + 삭제) 모달 #}
+{# ═══════════════════════════════════════════════════════════ #}
+<div class="bo-modal-backdrop" id="bo-init-modal">
+    <div class="bo-modal">
+        <div class="bo-modal-header">
+            <h2 class="bo-modal-title" style="color:#dc2626;">⚠️ 데이터 초기화</h2>
+            <p class="bo-modal-desc" id="bo-init-target">-</p>
+        </div>
+        <div class="bo-modal-body">
+            <div style="background:#fee2e2;border:1px solid #fca5a5;padding:12px;border-radius:4px;color:#7f1d1d;font-size:13px;line-height:1.6;">
+                <strong>⚠️ 위험한 작업입니다.</strong><br>
+                선택한 정책의 <strong>모든 데이터가 삭제</strong>됩니다.<br>
+                삭제 직전 자동으로 백업이 생성되며, 필요 시 백업 파일에서 복원 가능합니다.
+            </div>
+            <div style="margin-top:16px;font-size:13px;">
+                <p>아래 입력란에 <strong style="color:#dc2626;">DELETE</strong> 를 정확히 입력하세요.</p>
+                <input type="text" id="bo-init-confirm-text" placeholder="DELETE" style="width:100%;margin-top:8px;padding:8px 12px;border:2px solid #dc2626;border-radius:4px;font-size:14px;">
+            </div>
+            <div id="bo-init-progress" style="display:none;margin-top:16px;color:#dc2626;">
+                ⏳ 백그라운드에서 백업 후 삭제를 시작합니다... 잠시 후 누적 건수를 새로고침해 확인하세요.
+            </div>
+        </div>
+        <div class="bo-modal-footer">
+            <button type="button" class="bo-btn" data-close-init>취소</button>
+            <button type="button" class="bo-btn bo-btn-danger" id="bo-init-confirm" disabled>백업 후 삭제</button>
+        </div>
+    </div>
+</div>
+
+<script>
+(function() {
+    'use strict';
+    const modal = document.getElementById('bo-retention-modal');
+    const form  = document.getElementById('bo-retention-form');
+    const tbody = document.querySelector('#bo-retention-table tbody');
+    const targetEl = document.getElementById('bo-retention-target');
+
+    function open() { modal.classList.add('is-open'); document.body.style.overflow='hidden'; }
+    function close() {
+        modal.classList.remove('is-open'); document.body.style.overflow='';
+        form.reset(); BO.showFormErrors(form, {});
+    }
+
+    modal.addEventListener('click', e => {
+        if (e.target === modal || e.target.matches('[data-close-modal]')) close();
+    });
+    document.addEventListener('keydown', e => {
+        if (e.key === 'Escape' && modal.classList.contains('is-open')) close();
+    });
+
+    tbody.addEventListener('click', async e => {
+        // [지금 실행] 버튼
+        const runBtn = e.target.closest('[data-run]');
+        if (runBtn) {
+            const id = runBtn.dataset.run;
+            const targetName = runBtn.dataset.targetName;
+            const ok = await BO.confirm(`'${targetName}' 의 보관 기간 지난 데이터를 지금 삭제합니다.\n계속하시겠습니까?`);
+            if (!ok) return;
+            const res = await BO.fetchJSON(`/backoffice/api/retention/${id}/run-now/`, { method:'POST' });
+            if (!res.ok) { BO.toast(res.data.error || '실행 실패', 'error'); return; }
+            BO.toast(`${res.data.deleted}건 삭제되었습니다.`, 'success');
+            setTimeout(() => location.reload(), 600);
+            return;
+        }
+
+        // [수정] 버튼
+        const btn = e.target.closest('[data-edit]');
+        if (!btn) return;
+        const { ok, data } = await BO.fetchJSON(`/backoffice/api/retention/${btn.dataset.edit}/`);
+        if (!ok) { BO.toast('정책을 불러오지 못했습니다.', 'error'); return; }
+        const r = data.retention;
+        form.querySelector('[name="id"]').value = r.id;
+        form.querySelector('[name="retention_days"]').value = r.retention_days;
+        form.querySelector('[name="is_active"]').checked = !!r.is_active;
+        form.querySelector('[name="description"]').value = r.description || '';
+        targetEl.textContent = r.target_display;
+        BO.showFormErrors(form, {});
+        open();
+    });
+
+    form.addEventListener('submit', async e => {
+        e.preventDefault();
+        BO.showFormErrors(form, {});
+        const fd = new FormData(form);
+        const payload = Object.fromEntries(fd.entries());
+        payload.is_active = form.querySelector('[name="is_active"]').checked ? 'on' : '';
+        const id = payload.id;
+        const { ok, status, data } = await BO.fetchJSON(
+            `/backoffice/api/retention/${id}/update/`,
+            { method:'POST', body:JSON.stringify(payload) },
+        );
+        if (!ok) {
+            if (status === 400 && data.errors) {
+                BO.showFormErrors(form, data.errors);
+                BO.toast('입력값을 확인해 주세요.', 'error');
+            } else BO.toast(data.error || '저장 실패', 'error');
+            return;
+        }
+        BO.toast('수정되었습니다.', 'success');
+        close();
+        setTimeout(() => location.reload(), 400);
+    });
+    // ════════════════════════════════════════════════════════
+    // [백업] 버튼 핸들러
+    // ════════════════════════════════════════════════════════
+    const backupModal = document.getElementById('bo-backup-modal');
+    const backupTarget = document.getElementById('bo-backup-target');
+    const backupConfirm = document.getElementById('bo-backup-confirm');
+    const backupProgress = document.getElementById('bo-backup-progress');
+    let currentBackupId = null;
+
+    function openBackupModal(id, targetName) {
+        currentBackupId = id;
+        backupTarget.textContent = '대상: ' + targetName;
+        backupProgress.style.display = 'none';
+        backupConfirm.disabled = false;
+        backupConfirm.textContent = '백업 시작';
+        backupModal.classList.add('is-open');
+        document.body.style.overflow = 'hidden';
+    }
+    function closeBackupModal() {
+        backupModal.classList.remove('is-open');
+        document.body.style.overflow = '';
+        currentBackupId = null;
+    }
+
+    document.querySelectorAll('[data-close-backup]').forEach(btn => {
+        btn.addEventListener('click', closeBackupModal);
+    });
+
+    backupConfirm.addEventListener('click', async () => {
+        if (!currentBackupId) return;
+        backupProgress.style.display = 'block';
+        backupConfirm.disabled = true;
+        backupConfirm.textContent = '백업 중...';
+
+        const { ok, data } = await BO.fetchJSON(
+            `/backoffice/api/retention/${currentBackupId}/backup/`,
+            { method:'POST', body:JSON.stringify({}) },
+        );
+        if (!ok) {
+            const msg = (data.errors && data.errors._form) ? data.errors._form.join('\n') : (data.error || '백업 실패');
+            BO.toast(msg, 'error');
+            backupProgress.style.display = 'none';
+            backupConfirm.disabled = false;
+            backupConfirm.textContent = '백업 시작';
+            return;
+        }
+        BO.toast(data.message || '백업을 백그라운드에서 시작했습니다.', 'success');
+        closeBackupModal();
+    });
+
+    // 행의 [백업] 버튼 클릭
+    tbody.addEventListener('click', e => {
+        const btn = e.target.closest('[data-backup]');
+        if (btn) {
+            openBackupModal(btn.dataset.backup, btn.dataset.targetName);
+        }
+    });
+
+    // ════════════════════════════════════════════════════════
+    // [초기화] 버튼 핸들러 (백업 + 삭제)
+    // ════════════════════════════════════════════════════════
+    const initModal = document.getElementById('bo-init-modal');
+    const initTarget = document.getElementById('bo-init-target');
+    const initConfirm = document.getElementById('bo-init-confirm');
+    const initConfirmText = document.getElementById('bo-init-confirm-text');
+    const initProgress = document.getElementById('bo-init-progress');
+    let currentInitId = null;
+
+    function openInitModal(id, targetName) {
+        currentInitId = id;
+        initTarget.textContent = '대상: ' + targetName;
+        initConfirmText.value = '';
+        initConfirm.disabled = true;
+        initConfirm.textContent = '백업 후 삭제';
+        initProgress.style.display = 'none';
+        initModal.classList.add('is-open');
+        document.body.style.overflow = 'hidden';
+        setTimeout(() => initConfirmText.focus(), 100);
+    }
+    function closeInitModal() {
+        initModal.classList.remove('is-open');
+        document.body.style.overflow = '';
+        currentInitId = null;
+    }
+
+    document.querySelectorAll('[data-close-init]').forEach(btn => {
+        btn.addEventListener('click', closeInitModal);
+    });
+
+    // DELETE 입력 시 버튼 활성화
+    initConfirmText.addEventListener('input', () => {
+        initConfirm.disabled = initConfirmText.value.trim().toUpperCase() !== 'DELETE';
+    });
+
+    initConfirm.addEventListener('click', async () => {
+        if (!currentInitId) return;
+        const confirmText = initConfirmText.value.trim().toUpperCase();
+        if (confirmText !== 'DELETE') {
+            BO.toast('확인 텍스트가 일치하지 않습니다.', 'error');
+            return;
+        }
+        initProgress.style.display = 'block';
+        initConfirm.disabled = true;
+        initConfirm.textContent = '백업 중...';
+
+        const { ok, data } = await BO.fetchJSON(
+            `/backoffice/api/retention/${currentInitId}/init/`,
+            { method:'POST', body:JSON.stringify({ confirm: 'DELETE' }) },
+        );
+        if (!ok) {
+            const msg = (data.errors && data.errors._form) ? data.errors._form.join('\n') : (data.error || '초기화 실패');
+            BO.toast(msg, 'error');
+            initProgress.style.display = 'none';
+            initConfirm.disabled = false;
+            initConfirm.textContent = '백업 후 삭제';
+            return;
+        }
+        BO.toast(data.message || '백업 후 삭제를 백그라운드에서 시작했습니다.', 'success');
+        closeInitModal();
+        setTimeout(() => location.reload(), 1500);
+    });
+
+    // 행의 [초기화] 버튼 클릭
+    tbody.addEventListener('click', e => {
+        const btn = e.target.closest('[data-init]');
+        if (btn) {
+            openInitModal(btn.dataset.init, btn.dataset.targetName);
+        }
+    });
+})();
+</script>
+{% endblock %}
